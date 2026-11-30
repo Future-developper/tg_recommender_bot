@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+bot.db
+notes.txt
+.env
+test_ai.py

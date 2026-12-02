@@ -232,8 +232,19 @@ def confirm_keyboard():
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
 	await message.answer(
-		"Привет! Я живой. Напиши заметку - сохраню.\n"
+		"Привет! Я бот-рекомендатель фильмов и книг.\n"
 		"Посмотреть все - /list"
+	)
+
+@dp.message(Command("help"))
+async def cmd_start(message: Message):
+        await message.answer(
+                "/start - знакомство с ботом.\n"
+		"/list - выводит список заметок.\n"
+		"/ai - задать вопрос ИИ.\n"
+		"/del номер - удалить заметку по ее номеру.\n"
+		"/reset - удаляет историю общения с ИИ.\n"
+		"/ask - задать вопрос ИИ по своим заметкам.\n"
 	)
 
 @dp.message(Command("list"))

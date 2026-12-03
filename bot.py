@@ -358,7 +358,13 @@ async def ai_answer(message: Message, command: CommandObject):
     save_message(user_id, "assistant", answer)
 
     await message.answer(answer)
-	
+
+@dp.message(Command("cancel"))
+async def cancel_dialog(message: Message):
+    user_id = message.from_user.id
+    clear_state(user_id)
+    await message.answer("Закрыл диалог /recommend")
+
 # ---------- Обработка кнопок (НОВОЕ) ----------
 
 @dp.callback_query(F.data == "refresh")

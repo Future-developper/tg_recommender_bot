@@ -462,15 +462,6 @@ async def start_recommend(message: Message):
     )
 
 # хендлер на любой текст (срабатывает, если не совпало с командой выше)
-@dp.message()
-async def save_note(message: Message):
-        # игнорируем команды начанающиеся с "/"
-        if message.text.startswith("/"):
-                return
-        # открываем файл в режиме "а" - append
-        with open(NOTES_FILE, "a", encoding="utf-8") as f:
-                f.write(message.text + "\n")
-        await message.answer("Записал. Посмотреть все - /list")
 
 @dp.message()
 async def handle_text(message: Message):

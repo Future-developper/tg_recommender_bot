@@ -180,6 +180,14 @@ def init_db():
             )
         """)
 
+	conn.execute("""
+            CREATE TABLE IF NOT EXISTS dialog_state (
+        	user_id INTEGER PRIMARY KEY,
+        	step INTEGER NOT NULL,
+        	answers TEXT NOT NULL DEFAULT '{}'
+    	    )
+	""")
+
 def save_message(user_id: int, role: str, content: str):
     """Записывает одно сообщение в историю."""
     with sqlite3.connect(DB_FILE) as conn:
@@ -187,6 +195,34 @@ def save_message(user_id: int, role: str, content: str):
             "INSERT INTO history (user_id, role, content) VALUES (?, ?, ?)",
             (user_id, role, content)
         )
+
+import json  # если ещё не импортирован
+
+def set_state(user_id: int, step: int, answers: dict = None):
+    """Сохраняет или обновляет состояние диалога."""
+    answers_json = json.dumps(answers or {}, ensure_ascii=False)
+    with sqlite3.connect(DB_FILE) as conn:
+        conn.execute(
+            "INSERT INTO dialog_state (user_id, step, answers) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET step = ?, answers = ?",
+            (user_id, step, answers_json, step, answers_json)
+        )
+
+def get_state(user_id: int):
+    """Возвращает (step, answers) или None, если диалога нет."""
+    with sqlite3.connect(DB_FILE) as conn:
+        row = conn.execute(
+            "SELECT step, answers FROM dialog_state WHERE user_id = ?",
+            (user_id,)
+        ).fetchone()
+    if not row:
+        return None
+    return row[0], json.loads(row[1])
+
+def clear_state(user_id: int):
+    """Удаляет состояние — диалог завершён или отменён."""
+    with sqlite3.connect(DB_FILE) as conn:
+        conn.execute("DELETE FROM dialog_state WHERE user_id = ?", (user_id,))
 
 def get_history(user_id: int, limit: int = 10):
     """Возвращает последние N сообщений в формате, который ждёт AI."""
@@ -415,6 +451,16 @@ async def ask_notes(message: Message, command: CommandObject):
     # Показываем, на чём основан ответ — это важно для доверия
     await message.answer(f"{answer}\n\n📎 Нашёл в заметках:\n{context}")
 
+@dp.message(Command("recommend"))
+async def start_recommend(message: Message):
+    user_id = message.from_user.id
+    set_state(user_id, step=1, answers={})
+    await message.answer(
+        "Давай подберём рекомендацию. 🎬\n"
+        "Шаг 1 из 3: какой жанр тебе интересен?\n"
+        "(например: фэнтези, детектив, научпоп, драма)"
+    )
+
 # хендлер на любой текст (срабатывает, если не совпало с командой выше)
 @dp.message()
 async def save_note(message: Message):
@@ -425,6 +471,49 @@ async def save_note(message: Message):
         with open(NOTES_FILE, "a", encoding="utf-8") as f:
                 f.write(message.text + "\n")
         await message.answer("Записал. Посмотреть все - /list")
+
+@dp.message()
+async def handle_text(message: Message):
+    if not message.text:
+        await message.answer("Пока я понимаю только текст.")
+        return
+    if message.text.startswith("/"):
+        return
+
+    user_id = message.from_user.id
+    state = get_state(user_id)
+
+    if state is None:
+        # Обычный режим — сохраняем заметку
+        with open(NOTES_FILE, "a", encoding="utf-8") as f:
+            f.write(message.text + "\n")
+        await message.answer("Записал. Посмотреть всё — /list")
+        return
+
+    # Пользователь в диалоге — обрабатываем ответ
+    step, answers = state
+    answers[f"step_{step}"] = message.text
+
+    if step < 3:
+        set_state(user_id, step=step + 1, answers=answers)
+        next_questions = {
+            2: "Шаг 2 из 3: какое настроение? (лёгкое / серьёзное / захватывающее)",
+            3: "Шаг 3 из 3: фильм или книга?",
+        }
+        await message.answer(next_questions[step + 1])
+        return
+
+    # Шаг 3 завершён — собираем рекомендацию
+    clear_state(user_id)
+    await message.answer("Собираю рекомендации...")
+    # Здесь будет вызов LLM — добавим на следующем вечере
+    await message.answer(
+        f"Готово! Ты выбрал:\n"
+        f"• Жанр: {answers.get('step_1')}\n"
+        f"• Настроение: {answers.get('step_2')}\n"
+        f"• Формат: {answers.get('step_3')}\n\n"
+        f"На следующем шаге здесь появится рекомендация от AI."
+    )
 
 async def main():
     init_db()

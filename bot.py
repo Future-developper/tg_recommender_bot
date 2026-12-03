@@ -180,13 +180,13 @@ def init_db():
             )
         """)
 
-	conn.execute("""
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS dialog_state (
-        	user_id INTEGER PRIMARY KEY,
-        	step INTEGER NOT NULL,
-        	answers TEXT NOT NULL DEFAULT '{}'
-    	    )
-	""")
+                user_id INTEGER PRIMARY KEY,
+                step INTEGER NOT NULL,
+                answers TEXT NOT NULL DEFAULT '{}'
+            )
+        """)
 
 def save_message(user_id: int, role: str, content: str):
     """Записывает одно сообщение в историю."""
